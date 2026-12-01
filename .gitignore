@@ -1,0 +1,8 @@
+# Local environment variables
+.env
+
+# Composer dependencies
+/vendor/
+
+# Docker and system files
+.dockerignore

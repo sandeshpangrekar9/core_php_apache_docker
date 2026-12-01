@@ -1,0 +1,117 @@
+# Docker Compose starts all services together and connects them on one network.
+services:
+  # The PHP service runs the Apache web server and our PHP application.
+  php:
+    # Build the PHP image using the Dockerfile in this project.
+    build:
+      # The project folder is used as the build context.
+      context: .
+      # This file contains the instructions for building the PHP image.
+      dockerfile: docker/php/Dockerfile
+
+    # Give this container an easy-to-recognize name.
+    # "cpad" is a short name for this project.
+    container_name: cpad_php_container
+
+    # Share project files with the container so code changes appear immediately.
+    volumes:
+      - .:/var/www/html
+
+    # Load environment variables for PHP from the project .env file.
+    env_file:
+      - .env
+
+    # Keep database settings available to PHP through standard names.
+    environment:
+      MYSQL_HOST: ${MYSQL_HOST}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+
+    # Make the website available at http://localhost:${APP_PORT}.
+    # The left port is on the computer; the right port is inside the container.
+    ports:
+      - "${APP_PORT}:80"
+
+    # Restart automatically unless it is stopped manually.
+    restart: unless-stopped
+
+    # Start MySQL before starting this PHP service.
+    depends_on:
+      - mysql
+
+    # Put this service on the shared app-network network.
+    networks:
+      - app-network
+
+  # The MySQL service provides the database for the application.
+  mysql:
+    # Use MySQL version 8.0 as the database server.
+    image: mysql:8.0
+
+    # Give the database container a fixed, easy-to-find name.
+    container_name: cpad_mysql_container
+
+    # Restart MySQL automatically unless it is stopped manually.
+    restart: unless-stopped
+
+    # Set the database name and login details at first startup.
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+
+    # Allow database tools on the computer to connect through port 3306.
+    ports:
+      - "${MYSQL_PORT}:3306"
+
+    # Store database files in a Docker volume so data remains after containers stop.
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+    # Allow PHP and phpMyAdmin to communicate with MySQL on this network.
+    networks:
+      - app-network
+
+  # phpMyAdmin provides a browser interface for managing MySQL.
+  phpmyadmin:
+    # Use the official phpMyAdmin image.
+    image: phpmyadmin/phpmyadmin
+
+    # Give phpMyAdmin a fixed container name.
+    container_name: cpad_phpmyadmin_container
+
+    # Restart automatically unless it is stopped manually.
+    restart: unless-stopped
+
+    # Tell phpMyAdmin which database server to connect to.
+    environment:
+      # "mysql" is the service name and host name inside the Docker network.
+      PMA_HOST: ${PMA_HOST}
+      # Allow entering a custom database server in phpMyAdmin.
+      PMA_ARBITRARY: ${PMA_ARBITRARY}
+
+    # Open phpMyAdmin at http://localhost:${PHPMYADMIN_PORT}.
+    ports:
+      - "${PHPMYADMIN_PORT}:80"
+
+    # Start MySQL before starting phpMyAdmin.
+    depends_on:
+      - mysql
+
+    # Connect phpMyAdmin to the same shared network as MySQL.
+    networks:
+      - app-network
+
+# Docker volumes store data outside the containers.
+volumes:
+  # mysql_data keeps MySQL data even if the containers are removed.
+  mysql_data:
+
+# Docker networks let containers communicate using service names.
+networks:
+  # app-network connects PHP, MySQL, and phpMyAdmin.
+  app-network:
+    # A bridge network creates a private network for these containers.
+    driver: bridge
